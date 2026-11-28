@@ -68,6 +68,8 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {SITE.verification.google && <meta name="google-site-verification" content={SITE.verification.google} />}
+    {SITE.verification.naver && <meta name="naver-site-verification" content={SITE.verification.naver} />}
     <!-- 파비콘을 바꾸면 v 값을 올린다. 브라우저가 예전 아이콘을 캐시에서 계속 보여 주는 걸 막는다 -->
     <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />

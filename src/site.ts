@@ -5,4 +5,9 @@ export const SITE = {
   author: '포테이토웅',
   url: 'https://woong99.github.io',
   locale: 'ko-KR',
+  /** 검색엔진 소유 확인용 메타 태그 값 */
+  verification: {
+    google: 'bL-PsekV4Db7AJDCFlkDo3ClazTsVBRwGkzUG89k7bU',
+    naver: '',
+  },
 } as const;
