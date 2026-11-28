@@ -28,6 +28,9 @@ const minutes = readingMinutes(post.body);
   description={post.data.description}
   type="article"
   publishedTime={isoDate(post.data.pubDate)}
+  modifiedTime={post.data.updatedDate ? isoDate(post.data.updatedDate) : undefined}
+  tags={post.data.tags}
+  image={`/og/${post.id}.png`}
   frameClass="frame--post"
 >
   <article class="post-wrap">

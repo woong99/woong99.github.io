@@ -10,6 +10,8 @@
   "dependencies": {
     "@astrojs/rss": "4.0.19",
     "@astrojs/sitemap": "3.7.5",
-    "astro": "7.4.12"
+    "@resvg/resvg-js": "2.6.2",
+    "astro": "7.4.12",
+    "satori": "0.63.2"
   }
 }

@@ -37,6 +37,7 @@ draft: false        # true 면 개발 서버에서만 보이고 배포되지 않
 - `**굵게**` 쓴 부분은 형광펜으로 표시된다. 핵심 수치나 문장에만 쓰는 걸 추천.
 - 코드 블록은 언어를 적으면 하이라이팅된다 (```kotlin).
 - 이미지는 `public/images/`에 넣고 `![설명](/images/파일.png)`로 쓴다.
+- 링크 공유용 대표 이미지(1200x630)는 빌드할 때 제목과 태그로 자동 생성된다 (`/og/<파일 이름>.png`, `src/og/render.ts`).
 
 ## 설정
 
@@ -65,5 +66,8 @@ src/
     posts/[...slug].astro  글 상세 (목차 포함)
     tags/               태그 목록, 태그별 글
     rss.xml.ts          RSS
+    robots.txt.ts       robots.txt (사이트맵 위치 포함)
+    og/, og.png.ts      대표 이미지 생성 (글별 / 기본)
+  og/                   대표 이미지 렌더러와 폰트 (Pretendard, OFL)
   styles/global.css     디자인 토큰과 스타일
 ```

@@ -7,12 +7,55 @@ interface Props {
   description?: string;
   type?: 'website' | 'article';
   publishedTime?: string;
+  modifiedTime?: string;
+  tags?: string[];
+  /** 대표 이미지 경로 (사이트 루트 기준). 없으면 기본 이미지 /og.png */
+  image?: string;
   frameClass?: string;
 }
 
-const { title, description = SITE.description, type = 'website', publishedTime, frameClass = '' } = Astro.props;
+const {
+  title,
+  description = SITE.description,
+  type = 'website',
+  publishedTime,
+  modifiedTime,
+  tags = [],
+  image = '/og.png',
+  frameClass = '',
+} = Astro.props;
 const pageTitle = title ? `${title} | ${SITE.title}` : SITE.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const imageUrl = new URL(image, Astro.site).href;
+const imageAlt = title ?? SITE.description;
+
+// 검색엔진용 구조화 데이터: 글은 BlogPosting, 나머지는 WebSite
+const jsonLd =
+  type === 'article'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: title,
+        description,
+        image: imageUrl,
+        url: canonical.href,
+        mainEntityOfPage: canonical.href,
+        datePublished: publishedTime,
+        dateModified: modifiedTime ?? publishedTime,
+        keywords: tags.join(', ') || undefined,
+        inLanguage: 'ko-KR',
+        author: { '@type': 'Person', name: SITE.author, url: SITE.url },
+        publisher: { '@type': 'Person', name: SITE.author, url: SITE.url },
+      }
+    : {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: SITE.title,
+        description: SITE.description,
+        url: new URL('/', Astro.site).href,
+        inLanguage: 'ko-KR',
+        author: { '@type': 'Person', name: SITE.author },
+      };
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 ---
@@ -38,7 +81,21 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:locale" content="ko_KR" />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
     {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+    {tags.map((tag) => <meta property="article:tag" content={tag} />)}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title ?? SITE.title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageUrl} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151917" media="(prefers-color-scheme: dark)" />
