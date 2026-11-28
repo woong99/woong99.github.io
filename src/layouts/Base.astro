@@ -24,7 +24,9 @@ const {
   image = '/og.png',
   frameClass = '',
 } = Astro.props;
-const pageTitle = title ? `${title} | ${SITE.title}` : SITE.title;
+// 홈처럼 title 이 없는 페이지는 한글 사이트 이름을 앞에 둔다 ("포테이토웅의 개발 블로그" 검색용)
+const siteTitle = `${SITE.name} | ${SITE.title}`;
+const pageTitle = title ? `${title} | ${SITE.title}` : siteTitle;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const imageUrl = new URL(image, Astro.site).href;
 const imageAlt = title ?? SITE.description;
@@ -51,6 +53,7 @@ const jsonLd =
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: SITE.title,
+        alternateName: SITE.name,
         description: SITE.description,
         url: new URL('/', Astro.site).href,
         inLanguage: 'ko-KR',
@@ -78,7 +81,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     <link rel="sitemap" href="/sitemap-index.xml" />
 
     <meta property="og:type" content={type} />
-    <meta property="og:title" content={title ?? SITE.title} />
+    <meta property="og:title" content={title ?? siteTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content={SITE.title} />
@@ -92,7 +95,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     {tags.map((tag) => <meta property="article:tag" content={tag} />)}
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title ?? SITE.title} />
+    <meta name="twitter:title" content={title ?? siteTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
     <meta name="twitter:image:alt" content={imageAlt} />

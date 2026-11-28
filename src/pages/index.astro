@@ -7,12 +7,12 @@ import { SITE } from '../site';
 const posts = await getPosts();
 ---
 
-<Base>
+<Base description={`${SITE.name}. ${SITE.description}`}>
   <div class="intro with-gutter">
     <div class="gutter" aria-hidden="true"></div>
     <div>
       <h1>{SITE.description}</h1>
-      <p>{SITE.author}의 개발 블로그</p>
+      <p>{SITE.name}</p>
     </div>
   </div>
   <PostList posts={posts} />

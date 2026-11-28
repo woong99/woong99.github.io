@@ -1,6 +1,8 @@
 // 블로그 기본 정보. 배포 주소가 정해지면 url 을 바꾼다.
 export const SITE = {
   title: 'potatowoong.log',
+  /** 한글 사이트 이름. 홈 제목과 검색엔진용 대체 이름에 쓴다 */
+  name: '포테이토웅의 개발 블로그',
   description: '직접 재현하고, 측정하고, 비교해 본 백엔드 기록',
   author: '포테이토웅',
   url: 'https://woong99.github.io',
