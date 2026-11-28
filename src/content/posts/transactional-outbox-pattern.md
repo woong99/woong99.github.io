@@ -30,30 +30,9 @@ fun create(productId: Long, quantity: Int): Order {
 
 이번 글에서는 먼저 위 코드에서 실제로 이벤트가 유실되는 상황을 재현해 보고, Outbox 패턴을 구현하는 대표적인 방식 세 가지를 같은 장애, 같은 부하 조건에서 비교해 봤다.
 
-- Polling Publisher (스케줄러 폴링)
-- 커밋 직후 즉시 발행 + 폴링 백업
-- Transaction Log Tailing (CDC, Debezium)
-
-## 실습 환경
-
-- Spring Boot 4.2, Kotlin, Java 25
-- MySQL 8.4
-- Kafka 4.1 (KRaft 단일 노드)
-- Kafka Connect + Debezium 3.6.3 (CDC 실습용)
-- 전부 docker compose로 띄웠고, 부하 테스트는 k6를 사용했다.
-
-방식별로 비교하기 쉽게 API를 버전으로 나눴다. 주문 엔티티는 공유하고, 이벤트를 발행하는 방식만 다르다.
-
-| 버전 | 엔드포인트 | 방식 |
-|---|---|---|
-| v1 | `POST /v1/orders` | DB 저장 + Kafka 직접 발행 (위 예제 코드) |
-| v2 | `POST /v2/orders` | Outbox + Polling Publisher |
-| v3 | `POST /v3/orders` | Outbox + 커밋 직후 즉시 발행 + 폴링 백업 |
-| v4 | `POST /v4/orders` | Outbox + CDC (Debezium) |
-
 ## 문제 재현: 커밋은 됐는데 이벤트가 사라진다
 
-v1에서 일어날 수 있는 문제는 여러 가지가 있지만, 가장 치명적인 건 **DB 커밋은 성공했는데 Kafka 발행은 실패하는 경우**다. 주문은 존재하는데 배송 서비스는 그 주문이 생긴 줄도 모르게 된다.
+위 코드에서 일어날 수 있는 문제는 여러 가지가 있지만, 가장 치명적인 건 **DB 커밋은 성공했는데 Kafka 발행은 실패하는 경우**다. 주문은 존재하는데 배송 서비스는 그 주문이 생긴 줄도 모르게 된다.
 
 재현 순서는 이렇다.
 
@@ -78,17 +57,7 @@ org.apache.kafka.common.errors.TimeoutException: Expiring 1 record(s) for order.
 
 120초는 프로듀서의 `delivery.timeout.ms` 기본값이다. 프로듀서가 버퍼에 들고 재시도하다가 시간이 다 되자 메시지를 버린 것이다. 이 시점에는 응답도 커밋도 이미 끝났기 때문에 되돌릴 방법이 없고, 네트워크를 복구한 뒤 토픽을 처음부터 읽어 봐도 16번 주문의 이벤트는 없었다.
 
-### 장애를 어떻게 내느냐에 따라 결과가 달랐다
-
-처음에는 그냥 `docker stop`으로 Kafka를 내렸는데, 실행할 때마다 결과가 달라서 꽤 헤맸다. 정리해 보면 이렇다.
-
-**docker stop**: 어떤 때는 위와 똑같이 201이 나가고 이벤트가 유실됐다. 그런데 어떤 때는 API가 60초 동안 응답이 없다가 500이 나고 주문까지 롤백됐다. 연결이 즉시 끊기면 프로듀서가 메타데이터를 비우고 다시 연결을 시도하는데, 그 뒤에 `send()`를 호출하면 메타데이터를 기다리느라 `max.block.ms`(기본 60초)만큼 블로킹된다. 결국 프로듀서가 연결 끊김을 먼저 알아차렸느냐, `send()`가 먼저 호출됐느냐에 따라 결과가 갈렸다.
-
-**docker pause**: 프로듀서는 `Expiring 1 record(s)` 에러를 남겼는데, 정작 메시지는 토픽에 도착해 있었다. 요청 자체는 멈춰 있던 브로커의 소켓 버퍼까지 들어갔다가, 재개되자 처리된 것이다. 앱은 실패로 알고 있는데 실제로는 발행된 상황이다.
-
-**docker network disconnect**: 연결이 끊긴 걸 바로 알아차리지 못하니 메타데이터는 남아 있고, `send()`는 즉시 반환되고, 패킷은 브로커에 도달하지 못한다. 매번 "201 → 커밋 → 120초 뒤 유실"로 재현됐다.
-
-결과가 들쭉날쭉했던 것 자체가 v1의 문제를 잘 보여 준다고 생각한다. 똑같은 "Kafka 장애"인데 상황에 따라 유실되기도 하고, 60초 동안 API가 멈추기도 하고, 실패라고 기록됐는데 실제로는 발행되기도 한다. 특히 60초 블로킹은 트랜잭션과 DB 커넥션을 잡은 채로 기다리는 거라, 요청이 몰리면 커넥션 풀이 바닥나서 Kafka와 상관없는 API까지 같이 멈출 수 있다.
+유실만 문제가 아니다. 프로듀서가 브로커와의 연결이 끊긴 걸 먼저 알아차린 상태라면, `send()`는 메타데이터를 기다리느라 `max.block.ms`(기본 60초) 동안 블로킹된다. 이건 트랜잭션과 DB 커넥션을 잡은 채로 기다리는 거라, 요청이 몰리면 커넥션 풀이 바닥나서 Kafka와 상관없는 API까지 같이 멈출 수 있다.
 
 ## Transactional Outbox 패턴
 
@@ -141,14 +110,14 @@ fun relay() {
 
 포인트는 두 가지다.
 
-- `send().get()`으로 브로커 응답(ack)까지 확인한 뒤에만 PUBLISHED로 바꾼다. v1처럼 결과를 버리지 않는다.
+- `send().get()`으로 브로커 응답(ack)까지 확인한 뒤에만 PUBLISHED로 바꾼다. 처음 예제처럼 결과를 버리지 않는다.
 - 실패하면 그 자리에서 멈추고 다음 주기에 같은 이벤트부터 다시 시도한다. 그래야 뒤의 이벤트가 앞의 이벤트를 추월하지 않는다.
 
-참고로 이 릴레이에서는 프로듀서 타임아웃을 짧게 줄였다(`delivery.timeout.ms` 10초 등). 기본값 그대로면 장애 시 이벤트 하나에 최대 2분씩 묶이고, 그 사이 버퍼에 남은 메시지가 늦게 전달되면서 재시도한 메시지와 중복될 수 있기 때문이다.
+참고로 이 릴레이에서는 프로듀서의 `delivery.timeout.ms`를 기본값 120초에서 10초로 줄였다. 기본값 그대로면 장애 시 이벤트 하나에 최대 2분씩 묶이고, 그 사이 버퍼에 남은 메시지가 늦게 전달되면서 재시도한 메시지와 중복될 수 있기 때문이다.
 
 ### 같은 장애에서는 복구된다
 
-v1과 똑같이 Kafka 네트워크를 분리하고 주문을 생성해 봤다.
+앞에서와 똑같이 Kafka 네트워크를 분리하고 주문을 생성해 봤다.
 
 | 시각 | 상황 | outbox 상태 | Kafka |
 |---|---|---|---|
@@ -156,9 +125,9 @@ v1과 똑같이 Kafka 네트워크를 분리하고 주문을 생성해 봤다.
 | ~17:34:27 | 20초 동안 릴레이 3번 실패 | PENDING | X |
 | 17:34:35 | 네트워크 복구 후 다음 주기 | PUBLISHED | O (1건) |
 
-v1에서는 사라졌던 이벤트가, 이번에는 DB에 PENDING으로 남아 있다가 네트워크가 돌아오자 정상적으로 발행됐다. 커밋 직후 앱이 죽는 경우도 마찬가지다. 보낼 목록이 메모리가 아니라 DB에 있으니 재시작하면 이어서 보낸다.
+앞에서는 사라졌던 이벤트가, 이번에는 DB에 PENDING으로 남아 있다가 네트워크가 돌아오자 정상적으로 발행됐다. 커밋 직후 앱이 죽는 경우도 마찬가지다. 보낼 목록이 메모리가 아니라 DB에 있으니 재시작하면 이어서 보낸다.
 
-대신 "바로" 발행되지는 않는다. 정상 상황에서도 폴링 주기(1초)만큼 늦어질 수 있고, 장애 중에는 복구될 때까지 밀린다. 결국에는 발행되는 방식(eventual consistency)이라고 보면 된다.
+대신 "바로" 발행되지는 않는다. 정상 상황에서도 폴링 주기(1초)만큼 늦어질 수 있고, 장애 중에는 복구될 때까지 밀린다. 그동안은 DB에는 주문이 있는데 Kafka에는 이벤트가 아직 없는, 둘이 잠깐 어긋난 상태가 된다. 그래도 결국에는 발행되면서 둘이 맞춰지는데, 이렇게 당장은 아니어도 결국 일치하는 것을 최종적 일관성(eventual consistency)이라고 한다.
 
 ### 트래픽이 많으면 계속 밀린다
 
@@ -290,14 +259,100 @@ fun create(productId: Long, quantity: Int): Order {
 }
 ```
 
-발행은 Kafka Connect 위에서 도는 Debezium MySQL 커넥터가 맡는다. Debezium은 outbox 패턴 전용 변환기(Outbox Event Router)를 제공해서, 설정만으로 outbox 행을 원하는 토픽의 메시지로 바꿀 수 있다.
+발행은 Kafka Connect 위에서 도는 Debezium MySQL 커넥터가 맡는다. 그래서 이 방식은 앱 코드보다 인프라 구성이 핵심이다. 필요한 건 세 가지다.
+
+1. MySQL binlog를 ROW 형식으로 켜 둔다.
+2. Kafka Connect(+ Debezium)를 띄운다.
+3. 커넥터를 등록한다.
+
+### MySQL binlog 설정
+
+Debezium은 binlog에 남은 행 단위 변경을 읽기 때문에, binlog가 켜져 있고 형식이 `ROW`여야 한다.
+
+```yaml
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: outbox
+      MYSQL_USER: outbox
+      MYSQL_PASSWORD: outbox
+    command:
+      - --server-id=1               # 복제 클라이언트(Debezium)가 붙으려면 서버 id가 있어야 한다
+      - --log-bin=binlog            # binlog 활성화
+      - --binlog-format=ROW         # 행 단위로 기록 (Debezium 필수)
+      - --binlog-row-image=FULL     # 변경된 행의 모든 컬럼을 기록
+```
+
+사실 MySQL 8.0부터는 binlog가 기본으로 켜져 있고 형식도 `ROW`가 기본이라, 실습에서는 따로 넣지 않아도 동작했다. 그래도 CDC가 이 설정에 의존한다는 걸 드러내려면 명시해 두는 게 낫다. 실제로 켜져 있는지는 이렇게 확인할 수 있다.
+
+```sql
+SELECT @@log_bin, @@binlog_format, @@binlog_row_image;
+-- 1, ROW, FULL
+```
+
+Debezium이 쓸 계정도 따로 만든다. binlog를 읽으려면 복제 권한이 필요하다.
+
+```sql
+CREATE USER 'debezium'@'%' IDENTIFIED BY 'debezium';
+GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'debezium'@'%';
+```
+
+### Kafka Connect + Debezium
+
+Debezium이 제공하는 Connect 이미지에는 MySQL 커넥터가 이미 들어 있어서, 컨테이너 하나만 추가하면 된다.
+
+```yaml
+services:
+  connect:
+    image: quay.io/debezium/connect:3.6.3.Final
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: outbox-connect
+      # 커넥터 설정, binlog를 어디까지 읽었는지(offset), 상태를 저장할 Kafka 토픽
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      # 브로커가 1대라서 복제 계수를 1로
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+    ports:
+      - "8083:8083"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+```
+
+`connect_offsets`가 중요하다. 커넥터는 binlog를 어디까지 읽었는지를 여기에 기록하고, 재시작하면 그 위치부터 이어서 읽는다. 뒤에서 보겠지만 중복 발행도 이 기록과 관련이 있다.
+
+### 커넥터 등록
+
+Debezium은 outbox 패턴 전용 변환기(Outbox Event Router)를 제공해서, 설정만으로 outbox 행을 원하는 토픽의 메시지로 바꿀 수 있다.
 
 ```json
 {
   "connector.class": "io.debezium.connector.mysql.MySqlConnector",
   "tasks.max": "1",
+
+  "database.hostname": "mysql",
+  "database.port": "3306",
+  "database.user": "debezium",
+  "database.password": "debezium",
+  "database.server.id": "184054",
+  "database.connectionTimeZone": "Asia/Seoul",
+
+  "topic.prefix": "outbox-cdc",
   "table.include.list": "outbox.outbox_event_v4",
   "snapshot.mode": "no_data",
+  "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+  "schema.history.internal.kafka.topic": "outbox-cdc.schema-history",
+
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
 
   "transforms": "outbox",
   "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
@@ -308,21 +363,30 @@ fun create(productId: Long, quantity: Int): Order {
 }
 ```
 
-`aggregate_id`가 Kafka 메시지의 key, `payload`가 value가 되고, `topic` 컬럼 값으로 토픽을 정한다. `snapshot.mode: no_data`는 커넥터를 처음 등록할 때 기존 행을 다시 보내지 않고 그 시점부터 읽게 하는 설정이다.
+`aggregate_id`가 Kafka 메시지의 key, `payload`가 value가 되고, `topic` 컬럼 값으로 토픽을 정한다. `snapshot.mode: no_data`는 커넥터를 처음 등록할 때 기존 행을 다시 보내지 않고 그 시점부터 읽게 하는 설정이다. `database.server.id`는 Debezium이 MySQL에 복제 클라이언트로 붙을 때 쓰는 id라서, MySQL 서버의 `server-id`와 겹치지 않는 값을 준다.
 
-세팅하다가 한 번 막혔던 게 있는데, 커넥터 등록이 `The server time zone value 'KST' is unrecognized`로 실패했다. MySQL 컨테이너에 `TZ=Asia/Seoul`을 줬더니 서버가 타임존을 `KST`로 보고하는데, JDBC 드라이버가 이 약어를 해석하지 못하는 것이었다. 커넥터 설정에 `database.connectionTimeZone: Asia/Seoul`을 넣어서 해결했다. 앱 코드만 짤 때는 없던 종류의 문제인데, 인프라가 하나 늘면 이런 지점도 같이 는다.
+이 설정을 Kafka Connect REST API로 등록하면 바로 binlog를 읽기 시작한다.
+
+```bash
+curl -X PUT -H 'Content-Type: application/json' \
+  --data @outbox-connector.json \
+  http://localhost:8083/connectors/outbox/config
+
+curl http://localhost:8083/connectors/outbox/status
+# "state":"RUNNING" 이면 정상
+```
+
+세팅하다가 한 번 막혔던 게 있는데, 커넥터 등록이 `The server time zone value 'KST' is unrecognized`로 실패했다. MySQL 컨테이너에 `TZ=Asia/Seoul`을 줬더니 서버가 타임존을 `KST`로 보고하는데, JDBC 드라이버가 이 약어를 해석하지 못하는 것이었다. 커넥터 설정에 `database.connectionTimeZone: Asia/Seoul`을 넣어서 해결했다.
 
 ### 결과
 
-부하 테스트에서는 이전 방식들보다 좋았다.
+부하 테스트에서는 방법 2와 마찬가지로 전혀 밀리지 않았다.
 
 | 항목 | 값 |
 |---|---|
 | 발행 | 12,000건 전부, 부하 종료와 동시에 소진 |
 | 발행 지연 (평균 / p99 / 최대) | 1.2ms / 2ms / 9ms |
 | 중복 | 0 |
-
-여기서 지연은 Kafka 레코드의 timestamp에서 이벤트 생성 시각을 뺀 값이다. 이 timestamp는 Debezium이 binlog를 읽어 레코드를 만든 시각이라 브로커에 기록된 시각과는 조금 다르다. 그래서 방법 2와 ms 단위로 정확히 비교하기는 어렵고, 둘 다 ms 수준이라고 보는 게 맞다.
 
 무엇보다 binlog 순서대로 읽기 때문에 **커밋 순서가 그대로 유지된다.** 방법 2에서 포기했던 순서를 처리량과 함께 가져갈 수 있다는 게 가장 큰 장점이다.
 
@@ -350,7 +414,7 @@ Kafka Connect 컨테이너 자체를 내려 보기도 했다. 이건 CDC를 도�
 
 ## 비교 정리
 
-| | 직접 발행 (v1) | Polling Publisher | 즉시 발행 + 폴링 백업 | CDC |
+| | 직접 발행 | Polling Publisher | 즉시 발행 + 폴링 백업 | CDC |
 |---|---|---|---|---|
 | 브로커 장애 시 | 유실 | 복구 후 발행 | 복구 후 발행 | 복구 후 발행 (중복 발생) |
 | 부하 시 적체 (200건/s) | - | 8,363건, 소진 142초 | 최대 2건 | 없음 |
