@@ -8,6 +8,6 @@ export const SITE = {
   /** 검색엔진 소유 확인용 메타 태그 값 */
   verification: {
     google: 'bL-PsekV4Db7AJDCFlkDo3ClazTsVBRwGkzUG89k7bU',
-    naver: '',
+    naver: '15e61a5c6fe6e8d4e761a3913f094b88a4d4cef2',
   },
 } as const;
