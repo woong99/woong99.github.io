@@ -116,6 +116,17 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
     />
+    {
+      /* 조회수 통계. 배포된 사이트에서만 센다 (개발 서버 조회는 제외) */
+      import.meta.env.PROD && SITE.goatcounter && (
+        <script
+          is:inline
+          async
+          data-goatcounter={`https://${SITE.goatcounter}.goatcounter.com/count`}
+          src="https://gc.zgo.at/count.js"
+        />
+      )
+    }
   </head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>

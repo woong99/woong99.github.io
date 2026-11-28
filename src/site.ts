@@ -12,4 +12,6 @@ export const SITE = {
     google: 'bL-PsekV4Db7AJDCFlkDo3ClazTsVBRwGkzUG89k7bU',
     naver: '15e61a5c6fe6e8d4e761a3913f094b88a4d4cef2',
   },
+  /** GoatCounter 계정 코드 (https://<code>.goatcounter.com). 비어 있으면 통계를 보내지 않는다 */
+  goatcounter: 'potatowoong',
 } as const;

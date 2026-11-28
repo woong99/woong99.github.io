@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { getPosts, formatDate, isoDate, readingMinutes, type Post } from '../../lib/posts';
+import { SITE } from '../../site';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -40,6 +41,13 @@ const minutes = readingMinutes(post.body);
         <time datetime={isoDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
         {post.data.updatedDate && <span>{formatDate(post.data.updatedDate)} 수정</span>}
         <span>읽는 데 약 {minutes}분</span>
+        {
+          SITE.goatcounter && (
+            <span data-views={SITE.goatcounter} hidden>
+              조회 <span data-views-count />회
+            </span>
+          )
+        }
       </p>
       {
         post.data.tags.length > 0 && (
@@ -110,6 +118,23 @@ const minutes = readingMinutes(post.body);
     }
   </article>
 </Base>
+
+<script>
+  // 조회수: GoatCounter 공개 카운터에서 이 글 주소의 조회수를 가져와 표시한다.
+  // 가져오지 못하면(설정 꺼짐, 네트워크 오류, 아직 0회 등) 표시하지 않는다.
+  const views = document.querySelector<HTMLElement>('[data-views]');
+  if (views) {
+    const url = `https://${views.dataset.views}.goatcounter.com/counter/${encodeURIComponent(location.pathname)}.json`;
+    fetch(url)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data: { count?: string }) => {
+        if (!data.count) return;
+        views.querySelector('[data-views-count]')!.textContent = data.count;
+        views.hidden = false;
+      })
+      .catch(() => {});
+  }
+</script>
 
 <script>
   // 지금 읽고 있는 섹션을 오른쪽 목차에서 표시한다
