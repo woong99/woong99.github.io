@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { getTags, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const tags = await getTags();
+  return [...tags].map(([tag, posts]) => ({ params: { tag }, props: { tag, posts } }));
+}
+
+interface Props {
+  tag: string;
+  posts: Post[];
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<Base title={`#${tag}`} description={`#${tag} 태그가 붙은 글 ${posts.length}개`}>
+  <div class="with-gutter">
+    <div class="gutter" aria-hidden="true"></div>
+    <div>
+      <h1 class="page-title">#{tag}</h1>
+    </div>
+  </div>
+  <PostList posts={posts} />
+</Base>

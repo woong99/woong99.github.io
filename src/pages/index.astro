@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import { getPosts } from '../lib/posts';
+import { SITE } from '../site';
+
+const posts = await getPosts();
+---
+
+<Base>
+  <div class="intro with-gutter">
+    <div class="gutter" aria-hidden="true"></div>
+    <div>
+      <h1>{SITE.description}</h1>
+      <p>{SITE.author}의 개발 블로그</p>
+    </div>
+  </div>
+  <PostList posts={posts} />
+</Base>

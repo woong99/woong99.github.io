@@ -1,0 +1,132 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPosts, formatDate, isoDate, readingMinutes, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+
+interface Props {
+  post: Post;
+  newer?: Post;
+  older?: Post;
+}
+
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const minutes = readingMinutes(post.body);
+---
+
+<Base
+  title={post.data.title}
+  description={post.data.description}
+  type="article"
+  publishedTime={isoDate(post.data.pubDate)}
+  frameClass="frame--post"
+>
+  <article class="post-wrap">
+    <header class="post-head">
+      <h1>{post.data.title}</h1>
+      <p class="post-meta">
+        <time datetime={isoDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
+        {post.data.updatedDate && <span>{formatDate(post.data.updatedDate)} 수정</span>}
+        <span>읽는 데 약 {minutes}분</span>
+      </p>
+      {
+        post.data.tags.length > 0 && (
+          <ul class="tag-list" aria-label="태그">
+            {post.data.tags.map((tag) => (
+              <li>
+                <a href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </header>
+
+    {
+      toc.length > 2 && (
+        <details class="toc toc--inline">
+          <summary>목차</summary>
+          <ol>
+            {toc.map((h) => (
+              <li class={`depth-${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )
+    }
+
+    <div class="post-body prose">
+      <Content />
+    </div>
+
+    {
+      toc.length > 2 && (
+        <aside class="toc toc--side" aria-label="목차">
+          <nav>
+            <h2>목차</h2>
+            <ol>
+              {toc.map((h) => (
+                <li class={`depth-${h.depth}`}>
+                  <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+      )
+    }
+
+    {
+      (newer || older) && (
+        <nav class="post-foot" aria-label="다른 글">
+          {older && (
+            <p>
+              이전 글: <a href={`/posts/${older.id}/`}>{older.data.title}</a>
+            </p>
+          )}
+          {newer && (
+            <p>
+              다음 글: <a href={`/posts/${newer.id}/`}>{newer.data.title}</a>
+            </p>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</Base>
+
+<script>
+  // 지금 읽고 있는 섹션을 오른쪽 목차에서 표시한다
+  const links = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')].map((a) => [a.dataset.tocLink!, a]),
+  );
+  if (links.size > 0) {
+    const headings = [...links.keys()]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    const setActive = (id: string) => {
+      links.forEach((a, key) => a.classList.toggle('is-active', key === id));
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id);
+      },
+      { rootMargin: '0px 0px -70% 0px' },
+    );
+    headings.forEach((h) => observer.observe(h));
+  }
+</script>

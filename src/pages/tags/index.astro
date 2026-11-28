@@ -1,0 +1,29 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getTags } from '../../lib/posts';
+
+const tags = await getTags();
+---
+
+<Base title="태그" description="태그별로 모아 보기">
+  <div class="with-gutter">
+    <div class="gutter" aria-hidden="true"></div>
+    <div>
+      <h1 class="page-title">태그</h1>
+      {
+        tags.size === 0 ? (
+          <p class="empty">아직 태그가 붙은 글이 없다.</p>
+        ) : (
+          <ul class="tag-index">
+            {[...tags].map(([tag, posts]) => (
+              <li>
+                <a href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>
+                <span>{posts.length}개</span>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </div>
+</Base>

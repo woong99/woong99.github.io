@@ -1,0 +1,55 @@
+---
+import type { Post } from '../lib/posts';
+import { formatShortDate, isoDate } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+
+// 연도별로 묶는다 (최신 연도 먼저)
+const byYear = new Map<number, Post[]>();
+for (const post of posts) {
+  const year = Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Seoul' }).format(post.data.pubDate));
+  byYear.set(year, [...(byYear.get(year) ?? []), post]);
+}
+---
+
+{
+  posts.length === 0 ? (
+    <p class="empty">아직 글이 없다. src/content/posts 에 마크다운 파일을 추가하면 여기에 보인다.</p>
+  ) : (
+    [...byYear].map(([year, items]) => (
+      <section class="year-group" aria-labelledby={`year-${year}`}>
+        <div class="with-gutter">
+          <h2 class="gutter" id={`year-${year}`}>{year}</h2>
+        </div>
+        <ul class="post-list">
+          {items.map((post) => (
+            <li class="post-item with-gutter">
+              <time class="gutter" datetime={isoDate(post.data.pubDate)}>
+                {formatShortDate(post.data.pubDate)}
+              </time>
+              <div>
+                <h2>
+                  <a href={`/posts/${post.id}/`}>{post.data.title}</a>
+                </h2>
+                <p>{post.data.description}</p>
+                {post.data.tags.length > 0 && (
+                  <ul class="tag-list" aria-label="태그">
+                    {post.data.tags.map((tag) => (
+                      <li>
+                        <a href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  )
+}

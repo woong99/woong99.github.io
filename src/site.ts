@@ -1,0 +1,8 @@
+// 블로그 기본 정보. 배포 주소가 정해지면 url 을 바꾼다.
+export const SITE = {
+  title: 'woong99.log',
+  description: '직접 재현하고, 측정하고, 비교해 본 백엔드 기록',
+  author: 'woong99',
+  url: 'https://woong99.github.io',
+  locale: 'ko-KR',
+} as const;
