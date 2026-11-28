@@ -1,45 +1,60 @@
 /* ---------------------------------------------------------------------------
    Tokens
-   - 본문: Gowun Batang (한글 세리프, 긴 글 읽기용)
-   - 제목/UI: IBM Plex Sans KR
+   - 본문, 제목, UI: Pretendard 하나로 통일 (토스 기술 블로그의 타이포 수치를 참고)
    - 코드: JetBrains Mono
+   - 테마: 에메랄드. 라이트/다크 모두 같은 초록 계열을 쓰되,
+     다크에서는 배경을 무채색에 가깝게 두고 대표색은 밝고 채도 낮게 맞춘다
    - 포인트는 하나: 글 속 강조(strong)를 형광펜처럼 칠한다
 --------------------------------------------------------------------------- */
 :root {
-  --paper: #f7f8fa;
-  --ink: #1d2433;
-  --ink-soft: #545e70;
-  --rule: #dfe3ea;
-  --link: #2446c9;
-  --marker: rgba(255, 216, 77, 0.75);
-  --code-bg: #eef1f5;
+  --paper: #ffffff;
+  --ink: #1a1f1c;       /* 제목 */
+  --text: #333a36;      /* 본문 */
+  --ink-soft: #6b736e;  /* 날짜, 설명 등 보조 텍스트 */
+  --rule: #e3e7e4;
+  --brand: #1f7a5a;
+  --link: var(--brand);
+  --marker: rgba(111, 207, 165, 0.38);
+  --code-bg: #f1f4f2;
 
-  --serif: 'Gowun Batang', 'Noto Serif KR', serif;
-  --sans: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --body: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --sans: var(--body);
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  /* 1.25 비율 타입 스케일, 본문 18px */
-  --step--1: 0.85rem;
-  --step-0: 1.125rem;
-  --step-1: 1.35rem;
-  --step-2: 1.7rem;
-  --step-3: 2.2rem;
+  /* 본문 17px, h3 24px, h2 30px, 글 제목 48px */
+  --step--1: 0.875rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.5rem;
+  --step-2: 1.875rem;
+  --step-3: 2.25rem;
+  --step-4: 3rem;
 
-  --measure: 40rem;
+  --measure: 43.75rem;
   --gutter: 7.5rem;
   --toc: 14rem;
   color-scheme: light;
 }
 
+/* 좁은 화면에서는 제목 크기를 줄인다 (글 제목 32px, h2 24px, h3 20px) */
+@media (max-width: 52rem) {
+  :root {
+    --step-1: 1.25rem;
+    --step-2: 1.5rem;
+    --step-3: 1.75rem;
+    --step-4: 2rem;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #141a26;
-    --ink: #e4e8ef;
-    --ink-soft: #9aa4b5;
-    --rule: #2a3344;
-    --link: #8fa8ff;
-    --marker: rgba(214, 170, 40, 0.42);
-    --code-bg: #1c2332;
+    --paper: #151917;
+    --ink: #edf2ef;
+    --text: #c5ccc8;
+    --ink-soft: #8a948f;
+    --rule: #28302c;
+    --brand: #6fcfa5;
+    --marker: rgba(70, 170, 125, 0.3);
+    --code-bg: #1d2320;
     color-scheme: dark;
   }
 }
@@ -59,10 +74,10 @@ html {
 body {
   margin: 0;
   background: var(--paper);
-  color: var(--ink);
-  font-family: var(--serif);
+  color: var(--text);
+  font-family: var(--body);
   font-size: var(--step-0);
-  line-height: 1.85;
+  line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: break-word;
   text-rendering: optimizeLegibility;
@@ -125,11 +140,10 @@ img {
 }
 
 .site-name {
-  color: var(--ink);
+  color: var(--brand);
   font-weight: 700;
   font-size: 1.05rem;
   text-decoration: none;
-  letter-spacing: -0.01em;
 }
 
 .site-nav {
@@ -186,11 +200,11 @@ img {
 --------------------------------------------------------------------------- */
 .intro h1 {
   margin: 0 0 0.75rem;
+  color: var(--ink);
   font-family: var(--sans);
   font-weight: 700;
   font-size: var(--step-3);
   line-height: 1.3;
-  letter-spacing: -0.025em;
 }
 
 .intro p {
@@ -231,7 +245,6 @@ img {
   font-weight: 700;
   font-size: var(--step-1);
   line-height: 1.45;
-  letter-spacing: -0.015em;
 }
 
 .post-item h2 a {
@@ -248,7 +261,7 @@ img {
   margin: 0;
   color: var(--ink-soft);
   font-size: 1rem;
-  line-height: 1.75;
+  line-height: 1.6;
 }
 
 .tag-list {
@@ -314,11 +327,11 @@ img {
 
 .post-head h1 {
   margin: 0 0 1rem;
+  color: var(--ink);
   font-family: var(--sans);
   font-weight: 700;
-  font-size: var(--step-3);
-  line-height: 1.3;
-  letter-spacing: -0.03em;
+  font-size: var(--step-4);
+  line-height: 1.25;
 }
 
 .post-meta {
@@ -375,6 +388,7 @@ img {
 }
 
 .toc a.is-active {
+  color: var(--brand);
   font-weight: 700;
 }
 
@@ -464,11 +478,12 @@ img {
 }
 
 .prose h2,
-.prose h3 {
+.prose h3,
+.prose h4 {
+  color: var(--ink);
   font-family: var(--sans);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.4;
+  line-height: 1.55;
 }
 
 .prose h2 {
@@ -593,10 +608,10 @@ img {
 --------------------------------------------------------------------------- */
 .page-title {
   margin: 0 0 2.5rem;
+  color: var(--ink);
   font-family: var(--sans);
   font-size: var(--step-3);
   line-height: 1.3;
-  letter-spacing: -0.025em;
 }
 
 .tag-index {

@@ -1,5 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#1d2a44"/>
-  <rect x="7" y="17" width="18" height="6" rx="1" fill="#ffd84d"/>
-  <path d="M8 9h4l2 9 2-9h0l2 9 2-9h4" fill="none" stroke="#f7f8fa" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 5 24 24">
+  <!-- 포테이토웅: 싹 난 감자 -->
+  <path d="M16 10.5c-1.2-3.2-3.9-4.6-6.6-4 .5 2.9 2.9 4.6 6.6 4z" fill="#1f7a5a"/>
+  <path d="M16.2 10.3c1.6-3 4.4-4.1 7-3.2-.8 2.8-3.4 4.2-7 3.2z" fill="#3a9a74"/>
+  <path d="M15.8 9.5c4.6-.4 10.4 2.3 11.2 8.3.8 6.2-4.6 10.2-11 10.2C9.4 28 4.6 24.6 5 18.6 5.4 12.9 10.6 9.9 15.8 9.5z" fill="#d9a85f"/>
+  <path d="M15.8 9.5c4.6-.4 10.4 2.3 11.2 8.3.8 6.2-4.6 10.2-11 10.2C9.4 28 4.6 24.6 5 18.6 5.4 12.9 10.6 9.9 15.8 9.5z" fill="none" stroke="#8a5424" stroke-width="1.4"/>
+  <circle cx="11.5" cy="17" r="1.1" fill="#8a5424"/>
+  <circle cx="20.5" cy="15.5" r="1" fill="#8a5424"/>
+  <circle cx="17" cy="22.5" r="1.1" fill="#8a5424"/>
+  <circle cx="22.5" cy="21" r=".8" fill="#8a5424"/>
 </svg>
